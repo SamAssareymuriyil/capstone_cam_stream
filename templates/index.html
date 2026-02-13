@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RealSense Pipe Inspector</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+            padding: 30px;
+            max-width: 900px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #1e3c72;
+            text-align: center;
+            margin-bottom: 5px;
+            font-size: 2em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 25px;
+            font-size: 0.95em;
+        }
+        
+        .mode-selector {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+        
+        .mode-btn {
+            padding: 12px 30px;
+            font-size: 1em;
+            font-weight: 600;
+            border: 2px solid #2a5298;
+            background: white;
+            color: #2a5298;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .mode-btn:hover {
+            background: #f0f4ff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(42, 82, 152, 0.2);
+        }
+        
+        .mode-btn.active {
+            background: #2a5298;
+            color: white;
+            box-shadow: 0 4px 15px rgba(42, 82, 152, 0.4);
+        }
+        
+        .video-container {
+            position: relative;
+            width: 100%;
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        .video-stream {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 1.2em;
+            text-align: center;
+        }
+        
+        .status {
+            text-align: center;
+            margin-top: 20px;
+            padding: 12px;
+            background: #f0f0f0;
+            border-radius: 8px;
+            font-size: 0.9em;
+        }
+        
+        .status.live {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .live-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            background: #28a745;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+        }
+        
+        .info-grid {
+            margin-top: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        
+        .info-card {
+            padding: 15px;
+            background: #f8f9fa;
+            border-left: 4px solid #2a5298;
+            border-radius: 5px;
+            font-size: 0.9em;
+        }
+        
+        .info-card h3 {
+            color: #1e3c72;
+            font-size: 1em;
+            margin-bottom: 8px;
+        }
+        
+        .info-card p {
+            color: #555;
+            line-height: 1.5;
+        }
+        
+        .mode-description {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e7f3ff;
+            border-left: 4px solid #0066cc;
+            border-radius: 5px;
+            font-size: 0.9em;
+            color: #333;
+            display: none;
+        }
+        
+        .mode-description.active {
+            display: block;
+        }
+        
+        .mode-description strong {
+            color: #0066cc;
+        }
+        
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.5em;
+            }
+            
+            .container {
+                padding: 20px;
+            }
+            
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .mode-btn {
+                padding: 10px 20px;
+                font-size: 0.9em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 RealSense Pipe Inspector</h1>
+        <p class="subtitle">Real-time 12-inch pipe inspection with Intel RealSense D435</p>
+        
+        <div class="mode-selector">
+            <button class="mode-btn active" onclick="switchMode('raw')">📹 Raw Feed</button>
+            <button class="mode-btn" onclick="switchMode('ovality')">🎯 Ovality Analysis</button>
+        </div>
+        
+        <div class="video-container">
+            <img id="videoStream" 
+                 src="/video_feed?mode=raw" 
+                 alt="Live Video Stream" 
+                 class="video-stream"
+                 onerror="this.src=''; this.alt='Camera feed unavailable';">
+            <div class="loading" id="loading" style="display: none;">Loading stream...</div>
+        </div>
+        
+        <div class="status live">
+            <span class="live-indicator"></span>
+            <strong>LIVE</strong> - <span id="modeStatus">Raw Mode</span>
+        </div>
+        
+        <div class="mode-description active" id="rawDescription">
+            <strong>📹 Raw Feed Mode:</strong> Displays the unprocessed color stream from the RealSense camera. 
+            Use this mode for general inspection and navigation through the pipe.
+        </div>
+        
+        <div class="mode-description" id="ovalityDescription">
+            <strong>🎯 Ovality Analysis Mode:</strong> Performs real-time pipe deformation detection. 
+            The system analyzes the pipe's cross-section at 500mm depth, fits an ellipse to detect deviations 
+            from a perfect circle, and flags defects when ovality exceeds 15%. 
+            <br><br>
+            <strong>Visual Indicators:</strong>
+            <ul style="margin-top: 8px; margin-left: 20px;">
+                <li><strong style="color: #28a745;">Green contour:</strong> Detected pipe boundary</li>
+                <li><strong style="color: #ffa500;">Orange ellipse:</strong> Fitted ideal shape</li>
+                <li><strong style="color: #dc3545;">Red line:</strong> Major axis (defect detected)</li>
+            </ul>
+        </div>
+        
+        <div class="info-grid">
+            <div class="info-card">
+                <h3>⚙️ Configuration</h3>
+                <p>
+                    <strong>Slice Depth:</strong> 500mm<br>
+                    <strong>Threshold:</strong> 15% ovality<br>
+                    <strong>View Radius:</strong> 230px
+                </p>
+            </div>
+            
+            <div class="info-card">
+                <h3>📊 Detection Parameters</h3>
+                <p>
+                    <strong>Min Contour:</strong> 4000px²<br>
+                    <strong>Min Diameter:</strong> 80px<br>
+                    <strong>Pipe Size:</strong> 12 inches
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentMode = 'raw';
+        
+        function switchMode(mode) {
+            if (currentMode === mode) return;
+            
+            currentMode = mode;
+            
+            // Update video source
+            const videoStream = document.getElementById('videoStream');
+            videoStream.src = `/video_feed?mode=${mode}`;
+            
+            // Update button states
+            const buttons = document.querySelectorAll('.mode-btn');
+            buttons.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Update status text
+            const statusText = mode === 'raw' ? 'Raw Mode' : 'Ovality Analysis Mode';
+            document.getElementById('modeStatus').textContent = statusText;
+            
+            // Update description visibility
+            document.getElementById('rawDescription').classList.remove('active');
+            document.getElementById('ovalityDescription').classList.remove('active');
+            
+            if (mode === 'raw') {
+                document.getElementById('rawDescription').classList.add('active');
+            } else {
+                document.getElementById('ovalityDescription').classList.add('active');
+            }
+        }
+        
+        // Show loading indicator while stream initializes
+        const videoStream = document.getElementById('videoStream');
+        const loading = document.getElementById('loading');
+        
+        videoStream.addEventListener('load', () => {
+            loading.style.display = 'none';
+        });
+        
+        videoStream.addEventListener('error', () => {
+            loading.style.display = 'block';
+            loading.textContent = 'Stream unavailable - Check camera connection';
+        });
+    </script>
+</body>
+</html>
